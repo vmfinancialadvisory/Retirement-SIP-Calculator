@@ -130,6 +130,39 @@
       font-weight: 400;
     }
 
+    .target-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Segmented Toggle for Lakhs / Crores */
+    .unit-toggle {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+    }
+
+    .unit-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .unit-btn.active {
+      background: var(--accent);
+      color: #0b1120;
+    }
+
     .value-box {
       display: flex;
       align-items: center;
@@ -137,7 +170,7 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 6px 12px;
-      min-width: 118px;
+      min-width: 112px;
       justify-content: flex-end;
       transition: border-color 0.2s;
     }
@@ -230,10 +263,12 @@
       justify-content: space-between;
       align-items: center;
       font-size: 0.88rem;
+      gap: 10px;
     }
 
     .horizon-badge strong {
       color: var(--invested);
+      text-align: right;
     }
 
     /* Results Card */
@@ -504,19 +539,24 @@
           <div class="input-header">
             <label for="targetInput" class="input-label">
               Target Amount on Retirement
-              <span class="input-sub" id="targetUnitSub">Corpus needed at age 60 (in ₹ Crores)</span>
+              <span class="input-sub">Choose unit and enter your goal amount</span>
             </label>
-            <div class="value-box" style="min-width: 150px;">
-              <span>₹</span>
-              <input type="number" id="targetInput" min="50" max="5000" step="10" value="300" />
-              <span id="targetUnitSuffix">L</span>
+            <div class="target-controls">
+              <div class="unit-toggle" role="group" aria-label="Amount unit">
+                <button type="button" class="unit-btn" id="btnLakhs">Lakhs</button>
+                <button type="button" class="unit-btn active" id="btnCrores">Crores</button>
+              </div>
+              <div class="value-box" style="min-width: 112px;">
+                <span>₹</span>
+                <input type="number" id="targetInput" min="1" max="50" step="0.5" value="3" />
+              </div>
             </div>
           </div>
-          <input type="range" id="targetSlider" min="50" max="5000" step="10" value="300" />
+          <input type="range" id="targetSlider" min="1" max="50" step="0.5" value="3" />
           <div class="range-labels">
-            <span>₹50 L</span>
+            <span id="targetMinLabel">₹1 Cr</span>
             <span id="targetFormattedLabel">₹3.00 Cr</span>
-            <span>₹50 Cr</span>
+            <span id="targetMaxLabel">₹50 Cr</span>
           </div>
         </div>
 
@@ -530,7 +570,7 @@
       <section class="card" aria-label="Calculator Results">
         <div class="result-hero">
           <div class="result-hero-label">Monthly SIP Required</div>
-          <div class="result-hero-amount" id="monthlySipOutput">₹4,622</div>
+          <div class="result-hero-amount" id="monthlySipOutput">₹4,619</div>
           <div class="result-hero-sub">Invested at the start of every month (excluding inflation)</div>
         </div>
 
@@ -554,7 +594,7 @@
           <div class="breakdown-row">
             <span class="legend-label"><span class="dot dot-invested"></span>Total Invested</span>
             <span class="breakdown-val">
-              <span id="totalInvestedOutput">₹19.41 L</span>
+              <span id="totalInvestedOutput">₹19.40 L</span>
               <span class="pct-pill" id="investedPctOutput">(6.5%)</span>
             </span>
           </div>
@@ -604,6 +644,8 @@
     const RADIUS = 46;
     const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
+    let currentUnit = "crores"; // "lakhs" or "crores"
+
     const ageSlider = document.getElementById("ageSlider");
     const ageInput = document.getElementById("ageInput");
     const roiSlider = document.getElementById("roiSlider");
@@ -611,10 +653,13 @@
     const targetSlider = document.getElementById("targetSlider");
     const targetInput = document.getElementById("targetInput");
 
-    const targetUnitSub = document.getElementById("targetUnitSub");
-    const targetUnitSuffix = document.getElementById("targetUnitSuffix");
-    const horizonText = document.getElementById("horizonText");
+    const btnLakhs = document.getElementById("btnLakhs");
+    const btnCrores = document.getElementById("btnCrores");
+    const targetMinLabel = document.getElementById("targetMinLabel");
+    const targetMaxLabel = document.getElementById("targetMaxLabel");
     const targetFormattedLabel = document.getElementById("targetFormattedLabel");
+
+    const horizonText = document.getElementById("horizonText");
     const monthlySipOutput = document.getElementById("monthlySipOutput");
     const donutTargetText = document.getElementById("donutTargetText");
     const totalInvestedOutput = document.getElementById("totalInvestedOutput");
@@ -652,28 +697,55 @@
       return Math.min(Math.max(val, min), max);
     }
 
+    function setUnit(unit) {
+      if (unit === currentUnit) return;
+      currentUnit = unit;
+
+      if (unit === "lakhs") {
+        btnLakhs.classList.add("active");
+        btnCrores.classList.remove("active");
+        targetSlider.min = 50;
+        targetSlider.max = 99;
+        targetSlider.step = 1;
+        targetInput.min = 50;
+        targetInput.max = 99;
+        targetInput.step = 1;
+        targetSlider.value = 50;
+        targetInput.value = 50;
+        targetMinLabel.textContent = "₹50 L";
+        targetMaxLabel.textContent = "₹99 L";
+      } else {
+        btnCrores.classList.add("active");
+        btnLakhs.classList.remove("active");
+        targetSlider.min = 1;
+        targetSlider.max = 50;
+        targetSlider.step = 0.5;
+        targetInput.min = 1;
+        targetInput.max = 50;
+        targetInput.step = 0.5;
+        targetSlider.value = 3;
+        targetInput.value = 3;
+        targetMinLabel.textContent = "₹1 Cr";
+        targetMaxLabel.textContent = "₹50 Cr";
+      }
+
+      calculate();
+    }
+
     function calculate() {
       const age = clamp(parseFloat(ageSlider.value), 18, 59);
       const annualRate = clamp(parseFloat(roiSlider.value), 1, 30);
-      const targetLakhs = clamp(parseFloat(targetSlider.value), 50, 5000);
 
-      const targetAmount = targetLakhs * LAKH;
-      const isCrore = targetAmount >= CRORE;
+      const targetVal = currentUnit === "lakhs"
+        ? clamp(parseFloat(targetSlider.value), 50, 99)
+        : clamp(parseFloat(targetSlider.value), 1, 50);
 
-      // Keep numeric input in Lakhs for editing, while showing Cr vs L unit clearly
-      if (isCrore) {
-        targetUnitSuffix.textContent = "L (Cr)";
-        targetUnitSub.textContent = "Corpus needed at age 60 (shown in ₹ Crores)";
-      } else {
-        targetUnitSuffix.textContent = "L";
-        targetUnitSub.textContent = "Corpus needed at age 60 (shown in ₹ Lakhs)";
-      }
-
+      const targetAmount = currentUnit === "lakhs" ? targetVal * LAKH : targetVal * CRORE;
       const years = RETIREMENT_AGE - age;
       const months = years * 12;
       const r = annualRate / 12 / 100;
 
-      // Beginning-of-month SIP formula (standard Indian MF calculators):
+      // Beginning-of-month SIP formula:
       // FV = P * [((1 + r)^n - 1) / r] * (1 + r)
       const factor = ((Math.pow(1 + r, months) - 1) / r) * (1 + r);
       const monthlySip = targetAmount / factor;
@@ -711,7 +783,7 @@
       updateSliderTrack(targetSlider);
     }
 
-    function sync(slider, input, min, max) {
+    function sync(slider, input, getMin, getMax) {
       slider.addEventListener("input", () => {
         input.value = slider.value;
         calculate();
@@ -719,21 +791,29 @@
       input.addEventListener("input", () => {
         const val = parseFloat(input.value);
         if (!isNaN(val)) {
-          slider.value = clamp(val, min, max);
+          slider.value = clamp(val, getMin(), getMax());
           calculate();
         }
       });
       input.addEventListener("blur", () => {
-        const clamped = clamp(parseFloat(input.value), min, max);
+        const clamped = clamp(parseFloat(input.value), getMin(), getMax());
         input.value = clamped;
         slider.value = clamped;
         calculate();
       });
     }
 
-    sync(ageSlider, ageInput, 18, 59);
-    sync(roiSlider, roiInput, 1, 30);
-    sync(targetSlider, targetInput, 50, 5000);
+    btnLakhs.addEventListener("click", () => setUnit("lakhs"));
+    btnCrores.addEventListener("click", () => setUnit("crores"));
+
+    sync(ageSlider, ageInput, () => 18, () => 59);
+    sync(roiSlider, roiInput, () => 1, () => 30);
+    sync(
+      targetSlider,
+      targetInput,
+      () => (currentUnit === "lakhs" ? 50 : 1),
+      () => (currentUnit === "lakhs" ? 99 : 50)
+    );
 
     calculate();
   </script>
