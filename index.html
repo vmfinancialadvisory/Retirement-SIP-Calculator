@@ -151,6 +151,7 @@
       color: var(--text-muted);
       font-size: 0.9rem;
       font-weight: 600;
+      white-space: nowrap;
     }
 
     .value-box input[type="number"] {
@@ -503,12 +504,12 @@
           <div class="input-header">
             <label for="targetInput" class="input-label">
               Target Amount on Retirement
-              <span class="input-sub">Corpus needed at age 60 (in ₹ Lakhs)</span>
+              <span class="input-sub" id="targetUnitSub">Corpus needed at age 60 (in ₹ Crores)</span>
             </label>
-            <div class="value-box" style="min-width: 140px;">
+            <div class="value-box" style="min-width: 150px;">
               <span>₹</span>
               <input type="number" id="targetInput" min="50" max="5000" step="10" value="300" />
-              <span>L</span>
+              <span id="targetUnitSuffix">L</span>
             </div>
           </div>
           <input type="range" id="targetSlider" min="50" max="5000" step="10" value="300" />
@@ -598,6 +599,8 @@
 
   <script>
     const RETIREMENT_AGE = 60;
+    const CRORE = 10000000;
+    const LAKH = 100000;
     const RADIUS = 46;
     const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
@@ -608,6 +611,8 @@
     const targetSlider = document.getElementById("targetSlider");
     const targetInput = document.getElementById("targetInput");
 
+    const targetUnitSub = document.getElementById("targetUnitSub");
+    const targetUnitSuffix = document.getElementById("targetUnitSuffix");
     const horizonText = document.getElementById("horizonText");
     const targetFormattedLabel = document.getElementById("targetFormattedLabel");
     const monthlySipOutput = document.getElementById("monthlySipOutput");
@@ -626,10 +631,10 @@
     }
 
     function formatCompactINR(num) {
-      if (num >= 10000000) {
-        return "₹" + (num / 10000000).toFixed(2) + " Cr";
-      } else if (num >= 100000) {
-        return "₹" + (num / 100000).toFixed(2) + " L";
+      if (num >= CRORE) {
+        return "₹" + (num / CRORE).toFixed(2) + " Cr";
+      } else if (num >= LAKH) {
+        return "₹" + Math.round(num / LAKH) + " L";
       }
       return formatExactINR(num);
     }
@@ -652,7 +657,18 @@
       const annualRate = clamp(parseFloat(roiSlider.value), 1, 30);
       const targetLakhs = clamp(parseFloat(targetSlider.value), 50, 5000);
 
-      const targetAmount = targetLakhs * 100000;
+      const targetAmount = targetLakhs * LAKH;
+      const isCrore = targetAmount >= CRORE;
+
+      // Keep numeric input in Lakhs for editing, while showing Cr vs L unit clearly
+      if (isCrore) {
+        targetUnitSuffix.textContent = "L (Cr)";
+        targetUnitSub.textContent = "Corpus needed at age 60 (shown in ₹ Crores)";
+      } else {
+        targetUnitSuffix.textContent = "L";
+        targetUnitSub.textContent = "Corpus needed at age 60 (shown in ₹ Lakhs)";
+      }
+
       const years = RETIREMENT_AGE - age;
       const months = years * 12;
       const r = annualRate / 12 / 100;
@@ -667,17 +683,17 @@
       const investedPct = (totalInvested / targetAmount) * 100;
       const returnsPct = 100 - investedPct;
 
-      // Update text
+      const formattedTarget = formatCompactINR(targetAmount);
+
       horizonText.textContent = `${years} ${years === 1 ? "Year" : "Years"} (${months} Months)`;
-      targetFormattedLabel.textContent = formatCompactINR(targetAmount);
-      donutTargetText.textContent = formatCompactINR(targetAmount);
+      targetFormattedLabel.textContent = formattedTarget;
+      donutTargetText.textContent = formattedTarget;
       monthlySipOutput.textContent = formatExactINR(monthlySip);
       totalInvestedOutput.textContent = formatCompactINR(totalInvested);
       totalReturnsOutput.textContent = formatCompactINR(estReturns);
       investedPctOutput.textContent = `(${investedPct.toFixed(1)}%)`;
       returnsPctOutput.textContent = `(${returnsPct.toFixed(1)}%)`;
 
-      // Update donut SVG arcs
       const investedLen = (investedPct / 100) * CIRCUMFERENCE;
       const returnsLen = (returnsPct / 100) * CIRCUMFERENCE;
 
@@ -687,11 +703,9 @@
       returnsArc.style.strokeDasharray = `${returnsLen} ${CIRCUMFERENCE}`;
       returnsArc.style.strokeDashoffset = `${-investedLen}`;
 
-      // Update horizontal bar
       barInvested.style.width = `${investedPct}%`;
       barReturns.style.width = `${returnsPct}%`;
 
-      // Update slider fills
       updateSliderTrack(ageSlider);
       updateSliderTrack(roiSlider);
       updateSliderTrack(targetSlider);
